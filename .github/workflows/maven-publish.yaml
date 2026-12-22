@@ -1,4 +1,4 @@
-name: Publish package to the Maven Central Repository and GitHub Packages
+name: Publish package to Maven Central (Central Portal) and GitHub Packages
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ on:
 jobs:
 
   publish:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
@@ -34,15 +34,17 @@ jobs:
           java-version: 8
           cache: maven
           server-id: central
-          #gpg is only needed for the first run
+          # The signing key is needed on every deploy (Central requires signed artifacts)
           gpg-private-key: ${{ secrets.GPG_JAR_KEY }}
-          gpg-passphrase: MAVEN_GPG_PASSPHRASE
-          server-username: MAVEN_USERNAME
-          server-password: MAVEN_PASSWORD
+          gpg-passphrase-env-var: MAVEN_GPG_PASSPHRASE
+          server-username-env-var: MAVEN_USERNAME
+          server-password-env-var: MAVEN_PASSWORD
+
+      - name: Show imported signing keys
+        run: gpg --list-secret-keys --keyid-format LONG
 
       - name: Deploy to the Maven Central Repository
-        run: |
-          mvn -B "-Dgpg.passphrase=${{ secrets.GPG_JAR_PASSWORD }}" -P central deploy
+        run: mvn -B -P central deploy
         env:
           # User token generated on https://central.sonatype.com (Account > Generate User Token)
           MAVEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
@@ -60,7 +62,7 @@ jobs:
 
       - name: Deploy to GitHub Packages
         run: |
-          mvn -B -f pom.xml -Dgpg.passphrase=${{ secrets.GPG_JAR_PASSWORD }} -P github deploy
+          mvn -B -f pom.xml -P github deploy
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_JAR_PASSWORD }}
